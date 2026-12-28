@@ -1,0 +1,10 @@
+{
+	"author": "xuxueh",
+	"authorUrl": "https://github.com/xuxueh",
+	"description": "Select text while reading, ask AI in a small draggable floating window, and pin the Q&A beside the paragraph as a collapsed callout.",
+	"id": "glossnote",
+	"isDesktopOnly": true,
+	"minAppVersion": "1.5.7",
+	"name": "GlossNote",
+	"version": "0.6.5"
+}

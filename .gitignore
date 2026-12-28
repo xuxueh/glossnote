@@ -1,0 +1,4 @@
+node_modules/
+test/.utils.bundle.mjs
+data.json
+test/.*.bundle.mjs

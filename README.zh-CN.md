@@ -6,11 +6,11 @@ Obsidian AI 学习助手：看笔记时划词提问，问答钉回段落旁，�
 
 ## 截图
 
-![浮窗问答](docs/screenshots/floating-qa.png)
+![浮窗问答](floating-qa.png)
 
-![问答钉在段落旁的折叠 Callout](docs/screenshots/pinned-callout.png)
+![问答钉在段落旁的折叠 Callout](pinned-callout.png)
 
-![设置里的模型配置](docs/screenshots/settings.png)
+![设置里的模型配置](settings.png)
 
 ## 功能
 

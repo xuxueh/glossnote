@@ -8,11 +8,11 @@ Unlike chat panels that keep answers in a separate history (or a plugin data fil
 
 ## Screenshots
 
-![Ask in a floating window](docs/screenshots/floating-qa.png)
+![Ask in a floating window](floating-qa.png)
 
-![Q&A pinned beside the paragraph as a collapsed callout](docs/screenshots/pinned-callout.png)
+![Q&A pinned beside the paragraph as a collapsed callout](pinned-callout.png)
 
-![Model profiles in settings](docs/screenshots/settings.png)
+![Model profiles in settings](settings.png)
 
 ## Features
 

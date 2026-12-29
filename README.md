@@ -6,13 +6,15 @@ Unlike chat panels that keep answers in a separate history (or a plugin data fil
 
 [中文说明](README.zh-CN.md)
 
+**Privacy in one line:** your selection, context and question go only to the endpoint you configure; no telemetry, and images are never saved to disk. [Full privacy details](#privacy)
+
 ## Screenshots
 
-![Ask in a floating window](floating-qa.png)
+![Ask in a floating window](docs/images/floating-qa.png)
 
-![Q&A pinned beside the paragraph as a collapsed callout](pinned-callout.png)
+![Q&A pinned beside the paragraph as a collapsed callout](docs/images/pinned-callout.png)
 
-![Model profiles in settings](settings.png)
+![Model profiles in settings](docs/images/settings.png)
 
 ## Features
 
@@ -70,6 +72,17 @@ Desktop only for this first release (`isDesktopOnly: true`); mobile is not yet t
 
 The "Local Ollama" preset creates (or switches to) its own profile with an empty key, so a cloud key is never sent to a local address — and your cloud profile keeps its key untouched. Use "Test connection" to verify. If Ollama reports network/CORS errors, start it with `OLLAMA_ORIGINS=*`.
 
+## Privacy
+
+- When you ask, the selected text, its paragraph, the heading path (for PDF selections: the PDF file path and page number instead of paragraph/headings), any extra context fragments you added (with their source labels), and your question are sent to the endpoint **you** configured. With "include full note" on, the entire note is sent too (60,000-character cap, **including frontmatter**).
+- **Every follow-up turn re-sends the first-turn context and the full conversation history** to the same endpoint (chat models are stateless). Full-note mode plus long conversations therefore cost more. Past an estimated 30,000 history tokens, only the first + recent turns are sent (the panel announces the trim); middle turns stop being sent.
+- Attached images are sent to your configured endpoint with that one question (as a base64 `image_url` data URL) and kept **in panel memory only**: they are never written to `data.json`, the saved session, or your notes — pinning only records the file name, and follow-up turns do not resend the image. Only attach images you are willing to send to that endpoint; with a local Ollama vision model the image never leaves your machine.
+- Your API key is stored in **plaintext** in the plugin data file (`.obsidian/plugins/glossnote/data.json`). If you sync your whole `.obsidian` folder (cloud drive, Git, sync tools), the key syncs with it — assess that risk or exclude the file.
+- The current conversation session (selection, paragraph, heading path, Q&A turns, draft) is also stored **locally in the same `data.json`** (under a separate `session` key) so it can be restored after a restart; it is not sent anywhere except as part of your questions to your configured endpoint. It syncs with `.obsidian` just like the key. Use the panel's Clear button or title-bar × to discard it.
+- Each profile's key is only sent to that profile's base URL. **Changing a profile's base URL to a different endpoint origin (protocol, host, or port) clears its key automatically** when you leave the field, so the old key is never sent to the new endpoint; while you are still typing, nothing is saved. Changing only the path (e.g. adding `/v1`) keeps the key. Non-HTTPS public endpoints ask for confirmation first and transmit your key and note content in plaintext; use `http://` only for localhost/LAN.
+- "Test connection" and "fetch model list" send one request with an Authorization header to the endpoint's `/models`.
+- Streaming answers use the browser `fetch` API directly against your endpoint (Obsidian's `requestUrl` cannot stream). Beyond that, the plugin has no telemetry and contacts no third-party servers.
+
 ## What's new in 0.6.5
 
 Pre-listing review fixes (no new features): changing a profile's base URL to a different endpoint origin (protocol/host/port — not just host) now clears its API key, and the new address is only saved when you leave the field, so a crash or unconfirmed dialog can never leave the new address stored together with the old key; the English privacy note now describes this accurately. Answer write-back no longer fails silently when the note was shortened externally past the selection (it reports drift instead). Multi-paragraph questions pin and parse back correctly (blank lines in the question are collapsed on pin). An image that finishes loading after you clear/switch the conversation no longer attaches to the new conversation. Existing settings, API keys, sessions and panel position are preserved.
@@ -110,17 +123,6 @@ Bilingual English/Chinese UI: language follows Obsidian by default with an Auto/
 
 Panel favorite-model quick switch, pre-send context preview with Ollama context-overflow warning, copy-diagnostics (host/model/error only, no key or note content), privacy guardrails (changing base-URL host clears that profile's key; non-HTTPS public endpoints require confirmation; clear session and clear key are separate), persisted-session size cap, and a release gate (`npm run gate` + `docs/SMOKE.md`).
 
-## Privacy
-
-- When you ask, the selected text, its paragraph, the heading path (for PDF selections: the PDF file path and page number instead of paragraph/headings), any extra context fragments you added (with their source labels), and your question are sent to the endpoint **you** configured. With "include full note" on, the entire note is sent too (60,000-character cap, **including frontmatter**).
-- **Every follow-up turn re-sends the first-turn context and the full conversation history** to the same endpoint (chat models are stateless). Full-note mode plus long conversations therefore cost more. Past an estimated 30,000 history tokens, only the first + recent turns are sent (the panel announces the trim); middle turns stop being sent.
-- Attached images are sent to your configured endpoint with that one question (as a base64 `image_url` data URL) and kept **in panel memory only**: they are never written to `data.json`, the saved session, or your notes — pinning only records the file name, and follow-up turns do not resend the image. Only attach images you are willing to send to that endpoint; with a local Ollama vision model the image never leaves your machine.
-- Your API key is stored in **plaintext** in the plugin data file (`.obsidian/plugins/glossnote/data.json`). If you sync your whole `.obsidian` folder (cloud drive, Git, sync tools), the key syncs with it — assess that risk or exclude the file.
-- The current conversation session (selection, paragraph, heading path, Q&A turns, draft) is also stored **locally in the same `data.json`** (under a separate `session` key) so it can be restored after a restart; it is not sent anywhere except as part of your questions to your configured endpoint. It syncs with `.obsidian` just like the key. Use the panel's Clear button or title-bar × to discard it.
-- Each profile's key is only sent to that profile's base URL. **Changing a profile's base URL to a different endpoint origin (protocol, host, or port) clears its key automatically** when you leave the field, so the old key is never sent to the new endpoint; while you are still typing, nothing is saved. Changing only the path (e.g. adding `/v1`) keeps the key. Non-HTTPS public endpoints ask for confirmation first and transmit your key and note content in plaintext; use `http://` only for localhost/LAN.
-- "Test connection" and "fetch model list" send one request with an Authorization header to the endpoint's `/models`.
-- Streaming answers use the browser `fetch` API directly against your endpoint (Obsidian's `requestUrl` cannot stream). Beyond that, the plugin has no telemetry and contacts no third-party servers.
-
 ## Development
 
 ```bash
@@ -130,7 +132,7 @@ npm test        # pure-function unit tests
 npm run dev     # watch mode
 ```
 
-Source layout: `src/main.ts` (floating button, commands, pinning), `src/view.ts` (floating panel content + confirm modal), `src/float.ts` (window geometry), `src/ai.ts` (streaming endpoint), `src/settings.ts` (settings tab), `src/i18n.ts` (English/Chinese string table), `src/utils.ts` + `src/profiles.ts` + `src/templates.ts` + `src/flashcards.ts` + `src/apply.ts` + `src/pdf.ts` + `src/fragments.ts` (pure, unit-tested helpers).
+Source layout: `src/main.ts` (floating button, commands, pinning), `src/view.ts` (floating panel content + confirm modal), `src/float.ts` (window geometry), `src/ai.ts` (streaming endpoint), `src/settings.ts` (settings tab), `src/i18n.ts` (English/Chinese string table), and pure, unit-tested helpers in `src/utils.ts`, `src/profiles.ts`, `src/templates.ts`, `src/flashcards.ts`, `src/apply.ts`, `src/pdf.ts`, `src/fragments.ts`, `src/vision.ts`, `src/session.ts`, `src/markdown.ts`, `src/chat.ts` and `src/provider.ts`.
 
 ## Known limitations
 

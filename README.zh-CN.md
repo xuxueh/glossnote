@@ -4,13 +4,15 @@
 
 Obsidian AI 学习助手：看笔记时划词提问，问答钉回段落旁，日后复习点开就能看。
 
+**隐私一句话：** 选区、上下文和问题只发往你配置的接口；无遥测，图片绝不落盘。[隐私详情](#隐私)
+
 ## 截图
 
-![浮窗问答](floating-qa.png)
+![浮窗问答](docs/images/floating-qa.png)
 
-![问答钉在段落旁的折叠 Callout](pinned-callout.png)
+![问答钉在段落旁的折叠 Callout](docs/images/pinned-callout.png)
 
-![设置里的模型配置](settings.png)
+![设置里的模型配置](docs/images/settings.png)
 
 ## 功能
 
@@ -48,6 +50,41 @@ Obsidian AI 学习助手：看笔记时划词提问，问答钉回段落旁，�
 - **发送预览**：模型配置与常用模型只在设置里切换/选用（收藏来自获取的模型列表，可在设置清空），浮窗不显示模型；底部「预览」展开可看本轮选区/段落/整篇/历史与 token 估算，Ollama 超常见上下文窗口会警告；「复制诊断信息」在设置里，只含版本/主机/模型/最近错误，不含 Key 与笔记内容。
 - **模型通用、多配置**：OpenAI 兼容接口，云模型和本地 Ollama 都行。可保存多套命名配置（接口地址/模型/Key/系统提示词/温度成套切换），设置页新增/重命名/删除/切换；一键预设新建或切换到对应配置，不动其他配置的 Key。模型名可手动填写，也可点「获取模型列表」用当前配置的地址/Key 拉取接口的 `/models` 后在下拉里选；拉取失败会显示原因，手动填写始终可用。≤0.3.1 的旧设置升级时自动迁移成一套配置，API Key 和已保存会话原样保留——升级前建议先备份 `data.json`。
 
+## 安装
+
+上架社区目录后：设置 → 第三方插件 → 浏览 → 搜索「GlossNote」→ 安装 → 启用。
+
+手动安装：
+
+1. 在你的库里建文件夹 `.obsidian/plugins/glossnote/`（`.obsidian` 是隐藏文件夹）。
+2. 把 `main.js`、`manifest.json`、`styles.css` 三个文件复制进去。
+3. 重启 Obsidian，或在「设置 → 第三方插件」里刷新列表。
+4. 启用 GlossNote，然后进插件设置填接口信息。尚未配置 API Key 时，面板会显示引导提示，并有按钮直达设置页。
+
+首个版本仅桌面端（`isDesktopOnly: true`）；移动端未实测、暂不支持。
+
+## 配置
+
+| 服务 | 接口地址 | 模型名示例 | API Key | `/models` | 流式 | 思考过程 | 备注 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` | 自己在 DeepSeek 开放平台申请后填 | 支持 | 支持（SSE） | `deepseek-reasoner` 流式返回 `reasoning_content`，折叠展示 | 不需要 `/v1` |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini`（预设起点，可改成你的 Key 能用的任何模型） | 自己的 OpenAI Key | 支持 | 支持（SSE） | 端点流式返回 `reasoning_content` 时才显示 | 地址须以 `/v1` 结尾 |
+| 本地 Ollama | `http://localhost:11434/v1` | `qwen3:8b`（改成你已拉取的） | 留空即可 | 支持 | 支持（SSE） | 取决于本地模型（如 qwen3 / deepseek-r1） | 网络/CORS 报错用 `OLLAMA_ORIGINS=*` 启动；注意 `num_ctx` |
+| 自定义 OpenAI 兼容 | 你的中转/自建地址（通常以 `/v1` 结尾） | `/models` 拉不到就手动填 | 按服务商要求 | 按兼容假设，手动填写始终可用 | 需 SSE + CORS | 流式返回 `reasoning_content` 时显示 | 设置里能力摘要是按主机/模型名的推测 |
+
+点「本地 Ollama」预设会新建（或切换到）一套 Key 为空的本地配置，防止云端 Key 发往本地地址，云端配置和它的 Key 原样保留、不再被清空。填完点「测试连接」验证。Ollama 若报网络/CORS 错误，启动时加环境变量 `OLLAMA_ORIGINS=*` 再试。
+
+## 隐私
+
+- 提问时，选中文本、所在段落、标题路径（PDF 选区则改为 PDF 文件路径和页码，不发段落/标题）、你添加的多片段上下文（含各自来源标签）和你的问题会发送到你配置的接口地址；开启「带整篇」时还会发送整篇笔记（上限 60000 字符，**包括 frontmatter 属性区**）。
+- **多轮追问时，每一轮都会把首轮上下文和全部历史问答重新发送**到同一接口（模型无状态，这是必要的，但意味着带整篇 + 长对话成本较高）。历史估算超过 30000 tokens 后改为只发送首轮 + 最近轮次（面板会明示裁剪），中间轮次不再发送。
+- 附带图片只随那一轮问题发送到你配置的接口（base64 `image_url` data URL），且**只存面板内存**：绝不写入 `data.json`、保存的会话或笔记——钉回只记录文件名，后续轮次不重发图片。只附你愿意发给该接口的图片；用本地 Ollama 看图模型时图片不出本机。
+- API Key 以**明文**保存在本地插件数据（`.obsidian/plugins/glossnote/data.json`）。若你同步整个 `.obsidian` 目录（网盘/Git/同步工具），Key 会随之同步，请自行评估风险或把该文件加入忽略列表。
+- 当前提问会话（选区、段落、标题路径、问答、草稿）也保存在**本地同一 `data.json`** 的独立 `session` 键里，用于重启恢复；除作为提问内容发往你配置的接口外，不发送到别处。它会随 `.obsidian` 同步，介意可用面板「清空」/「关闭」丢弃。
+- 每套配置的 Key 只发往它自己的接口地址；把某套配置的接口地址**换到不同端点（协议/主机/端口任一变化）并失焦提交时会自动清空它的 Key**（防旧 Key 发往新端点），打字未失焦时不落盘，只改路径（如补 `/v1`）不清 Key；非 HTTPS 公网地址会弹强确认。设置页可分别「仅清会话」与「清 Key」，互不牵连。
+- 「测试连接」和「获取模型列表」会向接口的 `/models` 发一个带 Authorization 头的请求。
+- 流式回答用浏览器 `fetch` 直连你配置的接口（`requestUrl` 不支持流式）；除此之外插件没有遥测、不连任何第三方服务器。
+
 ## 0.6.5 更新
 
 上架前评审修复（无新功能）：接口地址换到不同端点（协议/主机/端口，不再只看主机）时自动清空该配置的 API Key，且新地址失焦提交才落盘——崩溃或确认弹窗未点时，不会出现「新地址 + 旧 Key」已存盘；英文隐私说明同步修正。笔记被外部截短到选区之外时，答案写回不再静默失败，改为明示定位漂移。含空行的多段问题钉回后可正确解析（钉回时问题空行折叠）。清空/切换对话后才读完的图片不再挂到新对话。已有设置、API Key、会话和浮窗位置原样保留。
@@ -84,35 +121,6 @@ PDF 划词问答带页来源：在 PDF 标签页划词，在浮窗里带文件�
 
 中英双语界面：语言默认跟随 Obsidian，设置里可强制自动/English/中文；通知、按钮、错误、诊断全部本地化；钉回 Callout 用界面语言标签，旧的中英文批注仍可续问；默认系统提示词（中英两版）都按提问语言回答。已有设置、API Key、会话和浮窗位置原样保留。
 
-## 安装（手动）
-
-1. 在你的库里建文件夹 `.obsidian/plugins/glossnote/`（`.obsidian` 是隐藏文件夹）。
-2. 把 `main.js`、`manifest.json`、`styles.css` 三个文件复制进去。
-3. 重启 Obsidian，或在「设置 → 第三方插件」里刷新列表。
-4. 启用 GlossNote，然后进插件设置填接口信息。
-
-## 配置
-
-| 服务 | 接口地址 | 模型名示例 | API Key | `/models` | 流式 | 思考过程 | 备注 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` | 自己在 DeepSeek 开放平台申请后填 | 支持 | 支持（SSE） | `deepseek-reasoner` 流式返回 `reasoning_content`，折叠展示 | 不需要 `/v1` |
-| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini`（预设起点，可改成你的 Key 能用的任何模型） | 自己的 OpenAI Key | 支持 | 支持（SSE） | 端点流式返回 `reasoning_content` 时才显示 | 地址须以 `/v1` 结尾 |
-| 本地 Ollama | `http://localhost:11434/v1` | `qwen3:8b`（改成你已拉取的） | 留空即可 | 支持 | 支持（SSE） | 取决于本地模型（如 qwen3 / deepseek-r1） | 网络/CORS 报错用 `OLLAMA_ORIGINS=*` 启动；注意 `num_ctx` |
-| 自定义 OpenAI 兼容 | 你的中转/自建地址（通常以 `/v1` 结尾） | `/models` 拉不到就手动填 | 按服务商要求 | 按兼容假设，手动填写始终可用 | 需 SSE + CORS | 流式返回 `reasoning_content` 时显示 | 设置里能力摘要是按主机/模型名的推测 |
-
-点「本地 Ollama」预设会新建（或切换到）一套 Key 为空的本地配置，防止云端 Key 发往本地地址，云端配置和它的 Key 原样保留、不再被清空。填完点「测试连接」验证。Ollama 若报网络/CORS 错误，启动时加环境变量 `OLLAMA_ORIGINS=*` 再试。
-
-## 隐私
-
-- 提问时，选中文本、所在段落、标题路径（PDF 选区则改为 PDF 文件路径和页码，不发段落/标题）和你的问题会发送到你配置的接口地址；开启「带整篇」时还会发送整篇笔记（上限 60000 字符，**包括 frontmatter 属性区**）。
-- **多轮追问时，每一轮都会把首轮上下文和全部历史问答重新发送**到同一接口（模型无状态，这是必要的，但意味着带整篇 + 长对话成本较高）。历史估算超过 30000 tokens 后改为只发送首轮 + 最近轮次（面板会明示裁剪），中间轮次不再发送。
-- 附带图片只随那一轮问题发送到你配置的接口（base64 `image_url` data URL），且**只存面板内存**：绝不写入 `data.json`、保存的会话或笔记——钉回只记录文件名，后续轮次不重发图片。只附你愿意发给该接口的图片；用本地 Ollama 看图模型时图片不出本机。
-- API Key 以**明文**保存在本地插件数据（`.obsidian/plugins/glossnote/data.json`）。若你同步整个 `.obsidian` 目录（网盘/Git/同步工具），Key 会随之同步，请自行评估风险或把该文件加入忽略列表。
-- 当前提问会话（选区、段落、标题路径、问答、草稿）也保存在**本地同一 `data.json`** 的独立 `session` 键里，用于重启恢复；除作为提问内容发往你配置的接口外，不发送到别处。它会随 `.obsidian` 同步，介意可用面板「清空」/「关闭」丢弃。
-- 每套配置的 Key 只发往它自己的接口地址；把某套配置的接口地址**换到不同端点（协议/主机/端口任一变化）并失焦提交时会自动清空它的 Key**（防旧 Key 发往新端点），打字未失焦时不落盘，只改路径（如补 `/v1`）不清 Key；非 HTTPS 公网地址会弹强确认。设置页可分别「仅清会话」与「清 Key」，互不牵连。
-- 「测试连接」和「获取模型列表」会向接口的 `/models` 发一个带 Authorization 头的请求。
-- 流式回答用浏览器 `fetch` 直连你配置的接口（`requestUrl` 不支持流式）；除此之外插件没有遥测、不连任何第三方服务器。
-
 ## 开发
 
 ```bash
@@ -123,7 +131,7 @@ npm run gate    # 发布门禁：test + lint + build（手动冒烟见 docs/SMOK
 npm run dev     # watch 模式，改代码自动重新打包
 ```
 
-源码结构：`src/main.ts`（浮动按钮/命令/钉回原文）、`src/view.ts`（浮窗提问面板 + 确认弹窗）、`src/float.ts`（浮窗几何）、`src/ai.ts`（流式接口）、`src/settings.ts`（设置页）、`src/i18n.ts`（中英字符串表）、`src/utils.ts` + `src/profiles.ts` + `src/templates.ts`（纯函数，可单测）。
+源码结构：`src/main.ts`（浮动按钮/命令/钉回原文）、`src/view.ts`（浮窗提问面板 + 确认弹窗）、`src/float.ts`（浮窗几何）、`src/ai.ts`（流式接口）、`src/settings.ts`（设置页）、`src/i18n.ts`（中英字符串表），以及纯函数（可单测）`src/utils.ts`、`src/profiles.ts`、`src/templates.ts`、`src/flashcards.ts`、`src/apply.ts`、`src/pdf.ts`、`src/fragments.ts`、`src/vision.ts`、`src/session.ts`、`src/markdown.ts`、`src/chat.ts`、`src/provider.ts`。
 
 ## 已知限制
 

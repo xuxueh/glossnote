@@ -39,8 +39,11 @@ export interface ModelProfile {
 	name: string;
 	/** OpenAI 兼容接口地址，如 https://api.deepseek.com 或 http://localhost:11434/v1 */
 	baseUrl: string;
-	/** API Key，用户自己填；本地 Ollama 可留空 */
+	/** API Key，用户自己填；本地 Ollama 可留空。仅内存与旧版回退落盘，
+	 *  Obsidian 1.11.4+ 落盘时清掉明文、只留 secretId（见 secrets.ts） */
 	apiKey: string;
+	/** SecretStorage 引用 id（0.6.6）；无 Key/旧数据可缺失，落盘时补齐 */
+	secretId?: string;
 	/** 模型名，如 deepseek-chat、qwen3:8b */
 	model: string;
 	/** 系统提示词，决定回答风格 */
@@ -92,13 +95,21 @@ export function sanitizeProfileFields(
 	raw: Record<string, unknown>,
 	fallback: ProfileFields
 ): ProfileFields {
-	return {
+	const fields: ProfileFields = {
 		baseUrl: sanitizeString(raw.baseUrl, fallback.baseUrl),
 		apiKey: sanitizeString(raw.apiKey, ""),
 		model: sanitizeString(raw.model, fallback.model),
 		systemPrompt: sanitizeString(raw.systemPrompt, fallback.systemPrompt),
 		temperature: sanitizeTemperature(raw.temperature, fallback.temperature),
 	};
+	// secretId 只认非空字符串（合法性/去重在 secrets.ts 落盘时处理）；
+	// 缺失时不写 undefined，保持旧数据形状不变
+	if (typeof raw.secretId === "string" && raw.secretId.trim() !== "") {
+		fields.secretId = raw.secretId.trim();
+	} else if (fallback.secretId) {
+		fields.secretId = fallback.secretId;
+	}
+	return fields;
 }
 
 /** 全新安装的默认设置：一个配置，id 固定 "default" */
@@ -164,13 +175,23 @@ export function addProfile(
 	name: string,
 	locale: Locale = "en"
 ): { settings: GlossNoteSettings; profile: ModelProfile } {
+	const newId = nextProfileId(settings);
+	// 复制配置会带上原 secretId：与现有配置撞了就换新引用，
+	// 否则两套配置共用一个 secret，改一套的 Key 会串到另一套
+	const fieldsCopy: ProfileFields = { ...fields };
+	if (
+		fieldsCopy.secretId &&
+		settings.profiles.some((p) => p.secretId === fieldsCopy.secretId)
+	) {
+		delete fieldsCopy.secretId;
+	}
 	const profile: ModelProfile = {
-		id: nextProfileId(settings),
+		id: newId,
 		name: uniqueProfileName(
 			settings,
 			name.trim() || t("profileUnnamed", undefined, locale)
 		),
-		...fields,
+		...fieldsCopy,
 	};
 	return {
 		settings: {
@@ -458,7 +479,8 @@ export function migrateProfileSettings(
 				fields.apiKey !== entry.apiKey ||
 				fields.model !== entry.model ||
 				fields.systemPrompt !== entry.systemPrompt ||
-				fields.temperature !== entry.temperature
+				fields.temperature !== entry.temperature ||
+				fields.secretId !== entry.secretId
 			) {
 				repaired = true;
 			}

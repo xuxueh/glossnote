@@ -125,6 +125,8 @@ const en = {
 	noticeContinueNoFile: "GlossNote: original note file not found",
 	noticeMigrationWriteFailed:
 		"GlossNote: legacy settings were migrated to model profiles, but writing back to data.json failed; check the plugin data file permissions",
+	noticeSecretMigrationFailed:
+		"GlossNote: moving your API key into Obsidian SecretStorage failed; the key stays in data.json for now and nothing was lost",
 	floatPanelAria: "GlossNote ask window; drag the title bar to move",
 	floatHeaderTitle: "Drag to move; double-click to minimize/restore",
 	minimizeAria: "Minimize window",
@@ -341,7 +343,7 @@ const en = {
 	insecureCancelBtn: "Cancel; restore the original address",
 	apiKeyName: "API Key",
 	apiKeyDesc:
-		"Current profile's key, filled in by you; the plugin does not upload it anywhere else. Local Ollama may leave it empty. Switching the base URL to a different endpoint origin (protocol/host/port) clears it automatically when you leave the field (so the old key is not sent to the new endpoint).",
+		"Current profile's key, filled in by you; the plugin does not upload it anywhere else. On Obsidian 1.11.4+ it is stored in SecretStorage on this device (data.json keeps only a reference, so syncing .obsidian does not sync the key — re-enter it on each device); older Obsidian falls back to plaintext in data.json. Local Ollama may leave it empty. Switching the base URL to a different endpoint origin (protocol/host/port) clears it automatically when you leave the field (so the old key is not sent to the new endpoint).",
 	modelManualName: "Model (manual)",
 	modelManualDesc:
 		"e.g. deepseek-chat, deepseek-reasoner, qwen3:8b. Or fetch the list below and pick from the dropdown.",
@@ -673,6 +675,8 @@ const zh: Record<StringKey, string> = {
 	noticeContinueNoFile: "GlossNote：找不到原笔记文件",
 	noticeMigrationWriteFailed:
 		"GlossNote：旧版设置已迁移为模型配置，但写回 data.json 失败，请检查插件数据文件权限",
+	noticeSecretMigrationFailed:
+		"GlossNote：API Key 迁入 Obsidian SecretStorage 失败，Key 暂仍保存在 data.json，未丢失",
 	floatPanelAria: "GlossNote 提问小窗，可拖动标题栏移动",
 	floatHeaderTitle: "拖动移动小窗，双击最小化/展开",
 	minimizeAria: "最小化小窗",
@@ -866,7 +870,7 @@ const zh: Record<StringKey, string> = {
 	insecureCancelBtn: "取消，恢复原地址",
 	apiKeyName: "API Key",
 	apiKeyDesc:
-		"当前配置的 Key，自己填，插件不会上传到别处。本地 Ollama 可留空。把接口地址换到不同端点（协议/主机/端口）并失焦提交时会自动清空（防旧 Key 发往新端点）。",
+		"当前配置的 Key，自己填，插件不会上传到别处。Obsidian 1.11.4+ 存入本机 SecretStorage（data.json 只留引用，同步 .obsidian 不带 Key，换设备需重填）；旧版回退 data.json 明文。本地 Ollama 可留空。把接口地址换到不同端点（协议/主机/端口）并失焦提交时会自动清空（防旧 Key 发往新端点）。",
 	modelManualName: "模型名（手动填写）",
 	modelManualDesc: "如 deepseek-chat、deepseek-reasoner、qwen3:8b。也可以用下面下拉从接口获取后选择。",
 	fetchModelsName: "从接口获取模型列表",

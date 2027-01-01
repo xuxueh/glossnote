@@ -26,5 +26,5 @@
 		"test": "node test/run-tests.mjs",
 		"typecheck": "tsc -noEmit -skipLibCheck"
 	},
-	"version": "0.6.5"
+	"version": "0.6.6"
 }

@@ -176,6 +176,7 @@ export class GlossNoteSettingTab extends PluginSettingTab {
 						{
 							baseUrl: profile.baseUrl,
 							apiKey: profile.apiKey,
+							secretId: profile.secretId,
 							model: profile.model,
 							// 默认提示词跟随 UI 语言；自定义提示词原样复制
 							systemPrompt: isDefaultSystemPrompt(profile.systemPrompt)
@@ -210,6 +211,7 @@ export class GlossNoteSettingTab extends PluginSettingTab {
 								return false;
 							}
 							this.plugin.settings = settings;
+							this.plugin.clearProfileSecret(profile.secretId);
 							await this.plugin.saveSettings();
 							this.display();
 							new Notice(

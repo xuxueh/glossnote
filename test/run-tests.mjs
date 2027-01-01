@@ -3113,4 +3113,102 @@ try {
 	await new Promise((resolve) => retryServer.close(resolve));
 }
 
+// ---- 0.6.6：API Key SecretStorage 迁移（secrets.ts 纯函数） ----
+const secretsOutfile = path.join(here, ".secrets.bundle.mjs");
+await esbuild.build({
+	entryPoints: [path.join(here, "..", "src", "secrets.ts")],
+	bundle: true,
+	format: "esm",
+	platform: "node",
+	outfile: secretsOutfile,
+});
+const secrets = await import(secretsOutfile);
+const prof = (id, apiKey, secretId) => ({
+	id, name: id, baseUrl: "https://api.deepseek.com", apiKey,
+	...(secretId ? { secretId } : {}),
+	model: "m", systemPrompt: "p", temperature: 0.7,
+});
+const fakeStore = (initial = {}) => {
+	const map = new Map(Object.entries(initial));
+	return { map, getSecret: (id) => map.get(id) ?? null, setSecret: (id, v) => map.set(id, v) };
+};
+
+check("secrets：明文 Key 迁入 SecretStorage，落盘版只留 secretId", () => {
+	const store = fakeStore();
+	const r = secrets.resolveProfileSecrets([prof("default", "sk-plain")], store);
+	assert.strictEqual(r.migrated, 1);
+	assert.strictEqual(r.failed, 0);
+	assert.strictEqual(r.needsPersist, true);
+	assert.strictEqual(r.profiles[0].apiKey, "sk-plain", "内存保留 Key 发请求");
+	assert.strictEqual(r.profiles[0].secretId, "glossnote-default");
+	assert.strictEqual(store.map.get("glossnote-default"), "sk-plain");
+	const prep = secrets.prepareProfilesForPersist(r.profiles, store);
+	assert.strictEqual(prep.forDisk[0].apiKey, "", "data.json 明文清掉");
+	assert.strictEqual(prep.forDisk[0].secretId, "glossnote-default");
+	assert.strictEqual(prep.profiles[0].apiKey, "sk-plain");
+});
+
+check("secrets：重启从 secretId 读回 Key；换设备读不到保持空", () => {
+	const store = fakeStore({ "glossnote-default": "sk-stored" });
+	const r = secrets.resolveProfileSecrets([prof("default", "", "glossnote-default")], store);
+	assert.strictEqual(r.profiles[0].apiKey, "sk-stored");
+	assert.strictEqual(r.needsPersist, false);
+	const empty = secrets.resolveProfileSecrets(
+		[prof("default", "", "glossnote-default")], fakeStore());
+	assert.strictEqual(empty.profiles[0].apiKey, "", "secret 不随同步，读不到不编造");
+});
+
+check("secrets：迁移失败保留明文，绝不丢 Key", () => {
+	const broken = { getSecret: () => null, setSecret: () => { throw new Error("no"); } };
+	const r = secrets.resolveProfileSecrets([prof("default", "sk-plain")], broken);
+	assert.strictEqual(r.failed, 1);
+	assert.strictEqual(r.migrated, 0);
+	const prep = secrets.prepareProfilesForPersist(r.profiles, broken);
+	assert.strictEqual(prep.failed, 1);
+	assert.strictEqual(prep.forDisk[0].apiKey, "sk-plain", "失败时明文落盘");
+	// 写进去读不回（核对不一致）同样算失败
+	const lying = { getSecret: () => "other", setSecret: () => {} };
+	assert.strictEqual(secrets.prepareProfilesForPersist([prof("default", "sk-x")], lying).forDisk[0].apiKey, "sk-x");
+});
+
+check("secrets：旧版 Obsidian 无 SecretStorage 时明文回退原样", () => {
+	const input = [prof("default", "sk-plain")];
+	const r = secrets.resolveProfileSecrets(input, null);
+	assert.strictEqual(r.profiles, input);
+	assert.strictEqual(r.needsPersist, false);
+	const prep = secrets.prepareProfilesForPersist(input, null);
+	assert.strictEqual(prep.forDisk[0].apiKey, "sk-plain");
+});
+
+check("secrets：清 Key 同步清 secret，旧 Key 不复活", () => {
+	const store = fakeStore({ "glossnote-default": "sk-old" });
+	const prep = secrets.prepareProfilesForPersist([prof("default", "", "glossnote-default")], store);
+	assert.strictEqual(store.map.get("glossnote-default"), "");
+	assert.strictEqual(prep.forDisk[0].apiKey, "");
+});
+
+check("secrets：重复/非法 secretId 重新分配，不串 Key", () => {
+	const store = fakeStore();
+	const r = secrets.resolveProfileSecrets(
+		[prof("default", "sk-a", "glossnote-default"), prof("profile-2", "sk-b", "glossnote-default"), prof("profile-3", "sk-c", "Bad ID!")],
+		store);
+	const ids = r.profiles.map((p) => p.secretId);
+	assert.strictEqual(new Set(ids).size, 3, "secretId 去重");
+	assert.ok(ids.every((id) => secrets.isValidSecretId(id)));
+	assert.strictEqual(store.map.get(ids[0]), "sk-a");
+	assert.strictEqual(store.map.get(ids[1]), "sk-b");
+	assert.strictEqual(store.map.get(ids[2]), "sk-c");
+});
+
+check("secrets：profiles 迁移保留 secretId，复制配置不共用 secretId", () => {
+	const r = profiles.migrateProfileSettings(
+		{ profiles: [{ id: "default", name: "D", baseUrl: "https://api.deepseek.com", apiKey: "", secretId: "glossnote-default", model: "m", systemPrompt: "p", temperature: 0.7 }], activeProfileId: "default" },
+		FALLBACK);
+	assert.strictEqual(r.settings.profiles[0].secretId, "glossnote-default");
+	const added = profiles.addProfile(r.settings,
+		{ baseUrl: "https://api.deepseek.com", apiKey: "sk-a", secretId: "glossnote-default", model: "m", systemPrompt: "p", temperature: 0.7 },
+		"副本");
+	assert.strictEqual(added.profile.secretId, undefined, "复制不共用引用，落盘时另分配");
+});
+
 console.log(`\n全部 ${passed} 个测试通过`);

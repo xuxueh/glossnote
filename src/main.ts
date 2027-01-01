@@ -27,6 +27,11 @@ import {
 	migratePersistedData,
 	type GlossNoteSettings,
 } from "./profiles";
+import {
+	prepareProfilesForPersist,
+	resolveProfileSecrets,
+	type SecretStore,
+} from "./secrets";
 import { ASK_VIEW_TYPE, AskPanel, ConfirmModal } from "./view";
 import {
 	clampFloatingRect,
@@ -455,10 +460,20 @@ export default class GlossNotePlugin extends Plugin {
 			locale
 		);
 		this.settings = settings;
+		// API Key → SecretStorage（0.6.6）：明文迁入本机加密存储并在
+		// 落盘时清掉 data.json 明文；旧版 Obsidian 无此 API 则明文回退。
+		const resolved = resolveProfileSecrets(
+			this.settings.profiles,
+			this.secretStore()
+		);
+		this.settings = { ...this.settings, profiles: resolved.profiles };
+		if (resolved.failed > 0) {
+			new Notice(t("noticeSecretMigrationFailed"));
+		}
 		this.refreshLocale();
 		this.persistedSession = session;
 		this.panelState = panel;
-		if (migrated) {
+		if (migrated || resolved.needsPersist) {
 			// 迁移/修复结果立刻落盘（设置+会话合并写，互不覆盖）：
 			// 旧扁平字段（含残留 Key）从文件里清掉，之后只认新形状。
 			// 写失败不阻塞启用，内存里已是迁移后状态，下次保存会再写。
@@ -486,12 +501,44 @@ export default class GlossNotePlugin extends Plugin {
 		await this.enqueuePersist();
 	}
 
+	/** Obsidian 1.11.4+ 的 SecretStorage；旧版没有则 null（明文回退） */
+	private secretStore(): SecretStore | null {
+		const store = (this.app as { secretStorage?: SecretStore }).secretStorage;
+		return store &&
+			typeof store.getSecret === "function" &&
+			typeof store.setSecret === "function"
+			? store
+			: null;
+	}
+
+	/** 删除配置时清掉它在 SecretStorage 里的 Key，不留孤儿 secret */
+	clearProfileSecret(secretId: string | undefined): void {
+		const store = this.secretStore();
+		if (!store || !secretId) return;
+		try {
+			if (store.getSecret(secretId)) store.setSecret(secretId, "");
+		} catch {
+			// 清理失败不阻塞删除；孤儿 secret 不会被任何配置引用
+		}
+	}
+
 	private enqueuePersist(): Promise<void> {
 		const task = this.writeQueue.then(async () => {
 			// 执行时才组装快照：排队期间设置/会话再变，写的也是最新合并结果，
 			// 旧快照永远不会盖掉新状态（代次安全）。
+			// Key 先同步进 SecretStorage（写+读回核对），落盘版只留
+			// secretId；同步失败的 Key 明文落盘，绝不丢。
+			const prepared = prepareProfilesForPersist(
+				this.settings.profiles,
+				this.secretStore()
+			);
+			this.settings = { ...this.settings, profiles: prepared.profiles };
 			await this.saveData(
-				mergePersistedData(this.settings, this.persistedSession, this.panelState)
+				mergePersistedData(
+					{ ...this.settings, profiles: prepared.forDisk },
+					this.persistedSession,
+					this.panelState
+				)
 			);
 		});
 		// 单次写失败不堵死队列；失败仍向本次调用方抛出
